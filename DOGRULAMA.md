@@ -1700,3 +1700,76 @@ $P kod/kopru/gui_disaver.py --tumbacak
 Uyarı: `veri/kopru/yakinsama_uzam.json` bu oturumun koşusunun **ekran çıktısından** üretildi
 (JSON yazma özelliği betiğe koşudan sonra eklendi); ham log `arsiv/loglar/` altındadır
 (git-ignore) ve sayılar T.3'te tam olarak durur. Sonraki koşular dosyayı kendileri yazar.
+
+## T.9 · 15.09.2026 — Geri besleme kollarının etkisi ilk kez ölçüldü
+
+Kanonik koşunun kaydından (`veri/kopru/kosu_tumbacak.npz`, ikinci yarı) üç geri besleme kolunun
+fiilen ne yaptığı ölçüldü. Bugüne kadar hiçbiri sınanmamıştı; sorular bu ölçümü tetikledi.
+
+**Kol 1 — Ia → motonöron (monosinaptik): kapalı ve DOYMUŞ.**
+
+| büyüklük | ölçülen |
+|---|---|
+| `gsc` (Ia → `gmax_IaSyn` ölçeği; 1,0 = Kim'in optimal boyu) | ort **1,211** · medyan 1,196 · aralık 0 … 2,043 |
+| kas başına modülasyon (tepe-tepe / ortalama) | **1,46** |
+| modülasyon görmeyen kas | **0** (38'inin hepsi modüle oluyor) |
+| `gsc` üst sınırına (2,043) dayanan adım-kas oranı | **%23,8** |
+| Ia oranı | ort **175,7** pps · maks **1136,4** pps |
+| II oranı | ort 71,5 pps · maks 437,5 pps |
+
+Bu kol güçlü çalışıyor ama **aşırı sürülüyor**: ölçülen Ia *ortalaması* (175,7), Vincent ve ark.
+2017'nin *dinamik tepe* değerine (176,4 pps, aralık [123–230]) eşit; maksimum, üst bandın ~5 katı.
+Bu, `veri/r_katsayilari_v3.json`'un kendi `surekli_hareket_sonumu` uyarısının doğrulanmasıdır
+(sürekli harekette ~6 kat aşırı tahmin). Sonucu: sinyalin dörtte biri `gsc` üst sınırında
+kırpılıyor, yani geri besleme bilgisinin bir kısmı doyumda kayboluyor.
+
+**Kol 2 — II → aktarım internöronu → CPG (gFB): kapalı ama etkisiz.**
+
+| bağlantı | iletkenlik [mS/cm²] |
+|---|---|
+| CPG → PF (dışarı giden sürüş) | 0,0600 |
+| RG ↔ RG karşılıklı inhibisyon | 0,0060 |
+| IIrly → RG (gFB, eklem başına) | **0,0010** |
+
+| ölçüt | yalıtılmış CPG (P.2) | kapalı döngüde | fark |
+|---|---|---|---|
+| RG periyodu | 0,3869 s | **0,3866 s** | **%0,09** |
+| RG-F ↔ RG-E korelasyonu | −0,957 | −0,959 | — |
+
+CPG kapalı döngüde yalıtılmışkenki davranışını neredeyse birebir sürdürüyor; **ritmin periyodu
+geri beslemeden değil, CPG'nin kendi kalibrasyonundan geliyor.** Karşılaştırma: tek eklemli ayak
+bileği koşusunda geri besleme periyodu 0,387 → 0,402 s'e (%4) kaydırıyordu (P.4); tam bacakta
+gFB üç ekleme bölündüğü için (`gcpg × gfb_carpan / n_eklem`) eklem başına `gcpg`'nin 1/6'sına
+düşmüş.
+
+**Darboğaz `ii_olcek`:** II oranı (ort 71,5 pps) × `ii_olcek` (1e-4) = **0,007 nA** tonik akım.
+Bu sayı saf bir `[tasarım]` seçimidir ve hiç kalibre edilmemiştir. gFB kolunun etkisiz kalmasının
+birinci sebebi budur, `gfb_carpan` değil.
+
+**Sonuç:** bugünkü model `oz_yu2021`'in `gFB`/`gCPG` ödünleşiminin **bir ucunda** duruyor —
+neredeyse saf merkezi ritim. Bu bir hata değil, kalibre edilmemiş bir eksendir; ancak "geri
+besleme ritmi şekillendiriyor" diye sunulamaz. Bildirinin "duyusal geri besleme komutu yeniler"
+taahhüdü **motonöron düzeyinde** (Kol 1) karşılanmaktadır.
+
+**Yan ölçüm — `u` doyumu:** adımların **%100'ünde** en az bir kas `u` = 1,0'da; ortalama `u`
+0,439. Yani `u = clip(f/f_ref, 0, 1)` kırpması her adımda iş yapıyor ve hareketi sınırlayan
+mekanizmalardan biridir (kırpmalı eklem sınırıyla birlikte).
+
+## T.10 · 15.09.2026 — Tasarım ile kod arasında ayrışma: Ia → IaIN bağlantısı yok
+
+`PREPRINT` 6.1 diyagramı (kaynağı `literatur/diyagramlar/D2_omurilik_devresi.md`) Ia
+afferentinden IaIN'e eksitatör bir ok çizer (`IAAF -->|+| IAF`). **Kodda bu bağlantı yoktur:**
+`kopru.py:341` IaIN'i yalnız PF'ten sürer (`pf_iain`), afferentten IaIN'e hiçbir yol kurulmaz.
+Afferentlerin ulaştığı yerler yalnızca (a) 38 motonöron havuzu (Ia, `gsc` üzerinden) ve
+(b) II aktarım internöronları (II, tonik akım) ile sınırlıdır.
+
+Dolayısıyla **resiprokal inhibisyon bugün merkezi komuttan beslenmektedir, duyudan değil** —
+o kol açık döngüdür. Bu, bugüne kadar fark edilmemiş bir ayrışmadır; ne bir ölçümü geçersiz
+kılar (IaIN kaynaksız bir `[tasarım]` bileşendir ve hiçbir sonuç ona dayandırılmamıştır) ne de
+kendiliğinden bir hata sayılır — ama diyagram ile uygulama aynı şeyi söylemiyor ve biri
+düzeltilmelidir. Karar kullanıcıya aittir: ya bağlantı koda eklenir (etkisi ölçülüp raporlanarak),
+ya D2 diyagramı bugünkü uygulamayı gösterecek biçimde düzeltilir.
+
+**Üreten:** ölçümler `veri/kopru/kosu_tumbacak.npz` üzerinden yapıldı (geçici çözümleme
+betikleri depoya girmedi); ayrışma `kod/kopru/kopru.py` ile `literatur/diyagramlar/D2` ve
+`PREPRINT` 6.1 karşılaştırılarak bulundu.
